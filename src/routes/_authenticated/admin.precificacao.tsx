@@ -5,6 +5,7 @@ import { AdminShell, PageTitle } from "@/components/orium/AdminShell";
 import { cn } from "@/lib/utils";
 import { BlackHeroCard, PricesOnRequestCard, PricingRulesBoard } from "@/components/orium/admin/PricingRules";
 import { PricingWorkbench } from "@/components/orium/admin/PricingProduct";
+import { SealedPricingCard } from "@/components/orium/admin/SealedPricing";
 import {
   CouponsPanel,
   PromotionsPanel,
@@ -148,6 +149,7 @@ function AdminPricing() {
           <div className="min-w-0 space-y-4">
             <PricesOnRequestCard />
             <BlackHeroCard />
+            <SealedPricingCard />
             <PricingRulesBoard
               editing={creating === "precos"}
               onEditingChange={(v) => setCreating(v ? "precos" : null)}
