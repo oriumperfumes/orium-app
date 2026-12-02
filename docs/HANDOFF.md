@@ -14,7 +14,7 @@
 | Peça | Onde | Observação |
 |---|---|---|
 | Código | GitHub `oriumperfumes/orium-app`, branch `main` | Conectado ao Lovable: **nunca reescrever histórico publicado** (sem force push/rebase/amend). |
-| Frontend + servidor | Worker Cloudflare `orium-app` (existe também `orium-app-homolog`, parado desde 14/11) | TanStack Start + Nitro (alvo Cloudflare). Deploy parece automático a partir da `main` (Worker alterado 1 min depois do merge do PR #40) — **origem exata do deploy não verificada**. Não há `wrangler.jsonc` no repositório. |
+| Frontend + servidor | Worker Cloudflare `orium-app` (existe também `orium-app-homolog`, parado desde 14/11) | TanStack Start + Nitro (alvo Cloudflare). **Deploy é manual** (conferido no painel em 25/11/2026): todas as versões do Worker vêm de `wrangler deploy` pela CLI (usuário `oriumperfumesrj`); Settings › Builds **não tem repositório Git conectado**, então merge na `main` **não** publica sozinho. Não há `wrangler.jsonc` no repositório: o build (`bun run build`) gera `.output/server/wrangler.json` (nome `oriumperfumes-orium-app`, por isso publicar com `--name orium-app` ou via Workers Builds, que força o nome do Worker) e `.wrangler/deploy/config.json` aponta para ele. Build precisa de `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente; segredos do servidor ficam no Worker (usar `--keep-vars`). |
 | Domínio | `oriumperfumes.com` | `oriumperfum.lovable.app` ainda aparece no README/código (URL antiga do Lovable). |
 | Banco / Auth / Storage | Supabase **OriumProducao**, ref `onazmlxfrstrdefbekle`, `sa-east-1`, Postgres 17 | Login por e-mail e Google. Buckets privados: `negociacao`, `produtos`, `wa-media`. |
 | Banco antigo | Supabase **OriumApp**, ref `zvlspnavxpxltolvmlfj` | Cópia congelada em 14/11 (último login 14/11). **Não é usado.** Pausar antes de apagar. |
@@ -83,7 +83,42 @@ Um só livro de **todas** as vendas: balcão (frascos e decants, por voz ou cat�
 - Tocar numa venda abre o detalhe certo: balcão → `SaleDetailSheet`; pedido → `/admin/pedidos?pedido=<id>`; Negociação → `/admin/negociacao?item=<id>`. Editar/excluir na lista só para balcão (pedidos e Negociação se editam no lugar deles).
 - Lucro mostrado só onde há custo (balcão com `cost_complete`, pedido com `cost_total` > 0 = "lucro estimado" igual ao do painel do pedido).
 
-### 4.4 Outras áreas (onde olhar primeiro)
+### 4.4 Precificação automática dos lacrados (Admin → Precificação › Preços, cartão "Lacrados: preço automático")
+
+Preço do **frasco lacrado** (`products.retail_price`, que é o preço no Pix) acompanha sozinho o custo do fornecedor. Entregue em 02/12/2026. **Nasce desligado** (`pricing_settings.sealed_pricing_active = false`): desligado, todo preço fica exatamente como era (conferido: 769/769 iguais).
+
+| O quê | Onde |
+|---|---|
+| A fórmula (única, pura) | SQL `sealed_price_quote(custo, tipo, fixo, acréscimo, estratégico, custo_ref, settings jsonb)` |
+| Custo + preço de um produto (sem gravar) | SQL `pricing_compute(product_id)` — usado também pelo TS `calculateProductPricing` (`src/lib/pricing.server.ts`), então tela, Copilot e pedido mostram o mesmo número |
+| Gravação | `recompute_product_pricing` (gatilho `supplier_products_pricing` a cada oferta lida), `bulk_reprice_from_cached_costs` (mudou regra), `reprice_all_products` (ligar/desligar: o custo muda) |
+| Configuração | colunas novas em `pricing_settings`: `price_tiers` (jsonb `[{max_cost, price}]`), `above_table_markup`, `min_table_cost`, `min_gross_profit`, `min_contribution`, `card_fee_percent`, `pix_fee_percent`, `variable_costs` (jsonb `[{label, amount}]`), `price_step` |
+| Estratégicos | `pricing_overrides`: `strategic=true` + `retail_markup` (= acréscimo fixo) + `reference_cost`/`reference_price` |
+| Retrato do último cálculo | `product_costs`: `pricing_rule`, `table_price`, `gross_profit`, `contribution`, `pricing_flags` |
+| Histórico | `product_price_history` (custo/preço antes e depois, lucro, sobra, regra, origem `auto`/`regra`/`manual`); gatilho `products_price_history` pega mudança feita à mão |
+| Painel | `src/components/orium/admin/SealedPricing.tsx` + `src/lib/sealed-pricing.functions.ts` (`getSealedPricing`, `previewSealedPricing`, `saveSealedPricing`, `saveStrategicProduct`, `productPriceHistory`); SQL `sealed_pricing_board()` e `sealed_pricing_preview(jsonb)` |
+| Migration | `supabase/migrations/20261202120000_precificacao_lacrados.sql` (**aplicada em produção em 02/12/2026**, desligada) |
+
+Regra (com a chave ligada, só `product_type = 'PERFUME'`):
+0. **Lucro bruto mínimo (`min_gross_profit`, R$ 130) vale para TODO preço com a chave ligada** — fixo, estratégico, margem própria e outros tipos também sobem até custo + mínimo (aviso `protegido`). Só a sobra depois das taxas continua apenas sinalizando nos estratégicos e no fixo. (Pedido do dono, 02/12/2026; migration `20261202130000_lucro_minimo_sempre.sql`.)
+1. **Custo**: fornecedor com prioridade **Preferido** (MRX, preço no Pix já lido pelo adapter `mrx`) com estoque → menor preço dele. Sem estoque nele → mediana dos outros em estoque (como antes). Rasha e outros "só consulta" não entram. Preço anômalo/decant já é barrado na leitura (`engine.server.ts`, `price_anomaly`).
+2. **Ordem**: estratégico (custo + acréscimo; abaixo da sobra mínima só **sinaliza**) › preço fixo (`fixed_retail_price`) › margem própria (`retail_markup` sem estratégico) › custo abaixo de `min_table_cost` (30 ml etc.: custo + `retail_markup`) › tabela de faixas › acima da última faixa (custo + `above_table_markup`).
+3. **Proteção** (tabela, margem própria, abaixo/acima): sobe até garantir `min_gross_profit` (R$ 130) e `min_contribution` (R$ 100) no pior caso entre Pix e cartão: `sobra = min(P·(1−taxa Pix), P/(1−desconto Pix)·(1−taxa cartão)) − custo − custos variáveis`. Marca `protegido`.
+4. **Arredonda para cima** em múltiplos de `price_step` (R$ 10).
+5. Avisos (`pricing_flags`): `protegido`, `lucro_abaixo_minimo`, `contribuicao_abaixo_meta`, `custo_acima_referencia`, `sem_custo`.
+- Desligada, ou para outros tipos (body splash, cremes): regra antiga (custo + `retail_markup` → `commercial_price`). O acréscimo do estratégico **só vale com a chave ligada**.
+- **Não mexe**: decants (`decant_settings`/`decant_price_*`), atacado (custo + `wholesale_markup`), promoções/cupons (aplicados por cima em `priceCart`), pedidos já feitos (guardam cópia do preço), produtos `manual_pricing`/`source='manual'`.
+- Leitura automática dos fornecedores: `pg_cron` `sync-suppliers-3h` (05h e 08h UTC) → função de borda `sync-suppliers`; roda no Supabase, não depende do deploy do site.
+- Novo fornecedor no futuro: basta um adapter que grave o custo real (Pix) em `supplier_products.price`; para virar referência, prioridade **Preferido**.
+- Correção junto (02/12): `recompute_product_pricing` sobrescrevia o preço de 3 produtos com `manual_pricing = true`; agora respeita (como o recálculo em massa já fazia).
+
+**Cuidado com vínculo errado de oferta**: o custo pega o MENOR preço do fornecedor Preferido em estoque, então uma oferta de outro perfume (versão masculina, kit, Elixir) ligada ao produto puxa o preço para baixo. Em 02/12 foram corrigidas 7 (Fakhar Rose tinha o "Fakhar Platin" de R$ 150 → preço R$ 280; corrigido: custo R$ 205 → R$ 350; Masa tinha "Taureau De Combat"; kits de Asad Zanzibar e Yara Candy; Attar Al Wesal Elixir; 1886 no 1910). Correção = tirar a oferta (`product_id` nulo ou o produto certo) + `link_locked = true` + `identity_mappings` MANUALLY_SEPARATED/MATCHED (mesmo que `separateOfferV3`/`linkOfferV3`), senão a leitura religa. Para achar suspeitos: produtos com 2+ ofertas ativas do mesmo fornecedor. **Pendente (decisão do dono)**: Habik, Kingdom e So Candid misturam versão masculina e feminina no mesmo produto — separar em dois produtos.
+- **Rasha / fornecedor só de consulta**: nunca aparece como fornecedor de perfume que já tem fornecedor de verdade (regra única `src/lib/consult-supplier.ts`, usada em `admin-insight`, `pricing.server`, `product-admin`, `orders-control` e `composer-supply`). Só aparece nos perfumes criados a partir dela no Novo pedido. As ofertas continuam ligadas no banco (a rotina `consult-enrich` liga por nome) — quem filtra é a regra; em 02/12 eram 286 ofertas ligadas a perfumes com fornecedor real, 0 custos vindos dela e 0 compras abertas com ela.
+- O cartão "Só a equipe vê" (`getAdminCatalogInsight`, `src/lib/admin-insight.functions.ts`) agora lê `product_costs.best_cost` (antes recalculava a mediana e mostrava custo diferente do preço).
+
+Estratégicos cadastrados em 02/12/2026 (id do produto na migration): Liquid Brun (+135), Vulcan Feu (+160), Asad Bourbon (+155), Asad **Tradicional** (+140), Queen of Arabia (+160; o preço fixo antigo 529,90 só vale desligado), Club de Nuit Maleka (+165), Tharwah Gold (+195), Attar Al Wesal (+130), Sabah Al Ward **tradicional** (+145).
+
+### 4.5 Outras áreas (onde olhar primeiro)
 
 - Venda no balcão (gravação): `src/components/orium/admin/store-sales/*`, `src/lib/store-sales.functions.ts`, RPC `store_sale_commit`.
 - CRM / WhatsApp: `src/lib/crm*.ts`, `src/lib/wa-insights.server.ts`, `src/lib/crm-wa.functions.ts`, `bridge/`.
@@ -126,12 +161,19 @@ bun run dev              # abre em http://localhost:<porta mostrada no terminal>
 - O arquivo `supabase/tests/20261125_negotiation_sales.test.sql` não foi rodado por inteiro (precisa do baseline do banco); as mesmas verificações de acesso (anon, cliente comum, pago ≤ preço) foram rodadas direto em produção dentro de uma transação desfeita: 3 de 3 passaram.
 - `supabase/config.toml` com `project_id` errado; `orium-app-homolog` e o Supabase OriumApp possivelmente sem uso; branches antigas já mergeadas ainda no GitHub.
 - A tabela `integration_secrets` guarda tokens no próprio banco (valores não foram lidos): avaliar mover para o cofre do Supabase.
-- Origem exata do deploy do Worker (Workers Builds vs. Publish do Lovable) e se a ponte do WhatsApp está no ar: não verificado.
+- Precificação dos lacrados: **chave LIGADA em 02/12/2026** a pedido do dono (550 preços recalculados, 94 protegidos). Taxas e custos por venda (cartão, bolsa, fita, mostruário) ainda **zerados**: preencher no painel. Produtos cadastrados à mão (`source='manual'`/`manual_pricing`) ficam fora do automático: em 02/12 quatro deles estavam com lucro < R$ 130 e foram subidos à mão a pedido do dono para custo + R$ 130 arredondado (Ornament 300 → 320, Philos Messenger e Pink Eclipse 369,90 → 380, Bidaya griss 300 → 340). Eles **não** acompanham o custo sozinhos: se o custo deles mudar, conferir à mão. Tela do painel **não verificada no navegador** (Admin exige login); verificados: 17 casos da fórmula, desligado = 769/769 preços iguais, permissões (cliente comum bloqueado; dono preview/salvar/recalcular), tsc e build. Tharwah Gold está esgotado na MRX: com a chave ligada usa o custo da Smart Mania (R$ 350 → R$ 550, aviso "Custo subiu").
+- Se a ponte do WhatsApp está no ar: não verificado. (Deploy: ver seção 2 — manual por Wrangler; plano é ligar Workers Builds à `main`.)
+- **Deploy da venda na Negociação ainda não está no ar** (conferido em 25/11/2026 ~21h50 UTC): o PR #41 foi para a `main` às 20h12 UTC, mas o arquivo publicado `admin.negociacao-Bqe4HDl3.js` em `oriumperfumes.com` não tem "Venda e pagamento" nem "Salvar venda" (o botão do painel ainda diz "Concluir"). A `main` compila (`tsc` ok, `bun run build` ok, o pacote gerado traz o cartão). Ou seja: o merge **não publica sozinho** (deploy é manual, ver seção 2) — publicar com `wrangler deploy` ou ligar Workers Builds. Ao abrir o Admin depois, recarregar a página (o `sw.js` guarda `/assets/*`).
 
 ## 7. Registro de entregas
 
 | Data | O que | Verificação |
 |---|---|---|
+| 02/12/2026 | Rasha some das listas de fornecedores de perfumes que já têm fornecedor de verdade (cartão da equipe, Precificação, produto, Compras, Novo pedido) | teste da regra 3/3 · tsc ok · build ok · banco: 0 custos e 0 compras abertas com a Rasha · tela não verificada |
+| 02/12/2026 | 7 ofertas da MRX ligadas ao perfume errado corrigidas (Fakhar Rose R$ 280 → 350, Masa 330 → 350); cartão da equipe passa a usar o custo oficial | preços conferidos no banco após recálculo · tsc ok · Habik/Kingdom/So Candid pendentes (versões misturadas) |
+| 02/12/2026 | Lucro mínimo de R$ 130 em todo preço automático (fixo/estratégico/outros tipos também sobem) | casos novos 6/6 (rollback) · recálculo: 0 automáticos abaixo de R$ 130 · Eclaire 349,90 → 360 · 4 produtos cadastrados à mão subidos à mão para custo + R$ 130 · conferido: 0 produtos ativos abaixo de R$ 130 · histórico registrou as 4 mudanças |
+| 02/12/2026 | Precificação automática dos lacrados (`sealed_price_quote`, `pricing_compute`, tabela de faixas, estratégicos, proteção de lucro/sobra, histórico `product_price_history`, cartão no Admin) | fórmula 17/17 · desligado 769/769 iguais · ligado: 539–550 mudariam (243 sobem), 94 protegidos · permissões ok (rollback) · recálculo completo ~1 s · tsc ok · `vite build` ok · migration aplicada · chave ligada em produção no mesmo dia (550 preços mudaram) · tela não verificada |
 | 26/11/2026 | Vendas unificadas: `sales_ledger`, tela "Vendas" (todos os canais, A receber, peças sem registro, registrar WhatsApp/encomenda na própria tela), atalho `?item=`/`?vender=` na Negociação | tsc ok · `vite build` ok · lógica 5/5 · acesso 5/5 em produção (rollback) · migration aplicada em produção · tela não verificada |
 | 25/11/2026 | Venda e controle de pagamento na Negociação (`negotiation_sales`, `SaleCard`, `saveNegotiationSale`, `listNegotiationSales`) | tsc ok · `vite build` ok · lógica 12/12 · RLS 3/3 em produção (rollback) · tela não verificada |
+| 25/11/2026 | Conferência: site no ar sem a venda da Negociação (deploy pendente); item de teste "Asad Gift Set Gel Banho" (Vendido, sem venda/interesse) apagado de `negotiation_items` a pedido do dono | arquivo JS publicado lido · `tsc`/`build` da `main` ok · contagem no banco = 0 após apagar |
 | 25/11/2026 | Este HANDOFF criado a partir do levantamento da estrutura | leitura de código, Supabase e Cloudflare (somente leitura) |

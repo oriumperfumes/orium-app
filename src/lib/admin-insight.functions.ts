@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hideConsultWhenReal, isConsultSupplier } from "@/lib/consult-supplier";
 
 /**
  * Camada operacional do catálogo (Visão Admin).
@@ -46,7 +47,11 @@ type OfferRow = {
   stock_quantity: number | null;
   url: string | null;
   last_synced_at: string;
-  suppliers?: { name?: string | null } | null;
+  suppliers?: {
+    name?: string | null;
+    use_for_pricing?: boolean | null;
+    use_for_purchasing?: boolean | null;
+  } | null;
 };
 
 export const getAdminCatalogInsight = createServerFn({ method: "POST" })
@@ -62,7 +67,7 @@ export const getAdminCatalogInsight = createServerFn({ method: "POST" })
 
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
 
-    const [{ data: products }, { data: offersRaw }] = await Promise.all([
+    const [{ data: products }, { data: offersRaw }, { data: costsRaw }] = await Promise.all([
       db
         .from("products")
         .select("id, retail_price, wholesale_price, stock_quantity, in_stock, updated_at")
@@ -70,14 +75,47 @@ export const getAdminCatalogInsight = createServerFn({ method: "POST" })
       db
         .from("supplier_products")
         .select(
-          "product_id, supplier_id, supplier_product_name, price, in_stock, stock_quantity, url, last_synced_at, suppliers(name)",
+          "product_id, supplier_id, supplier_product_name, price, in_stock, stock_quantity, url, last_synced_at, suppliers(name, use_for_pricing, use_for_purchasing)",
         )
         .in("product_id", ids)
         .eq("active", true),
+      // custo e fornecedor gravados pelo próprio cálculo de preço (pricing_compute):
+      // o cartão nunca recalcula o custo por conta própria
+      db
+        .from("product_costs")
+        .select("product_id, best_cost, suppliers(name)")
+        .in("product_id", ids),
     ]);
+    const costOf = new Map(
+      (
+        (costsRaw ?? []) as Array<{
+          product_id: string;
+          best_cost: number | null;
+          suppliers?: { name?: string | null } | null;
+        }>
+      ).map((c) => [
+        c.product_id,
+        {
+          cost: c.best_cost == null ? null : Number(c.best_cost),
+          supplier: c.suppliers?.name ?? null,
+        },
+      ]),
+    );
 
     const byProduct = new Map<string, AdminOffer[]>();
+    // fornecedor só de consulta (Rasha) some do perfume que tem fornecedor de verdade
+    const rowsByProduct = new Map<string, OfferRow[]>();
     for (const raw of (offersRaw ?? []) as OfferRow[]) {
+      if (!raw.product_id) continue;
+      (
+        rowsByProduct.get(raw.product_id) ??
+        rowsByProduct.set(raw.product_id, []).get(raw.product_id)!
+      ).push(raw);
+    }
+    const visibleRows = [...rowsByProduct.values()].flatMap((list) =>
+      hideConsultWhenReal(list, (r) => isConsultSupplier(r.suppliers)),
+    );
+    for (const raw of visibleRows) {
       if (!raw.product_id) continue;
       const list = byProduct.get(raw.product_id) ?? [];
       list.push({
@@ -93,27 +131,18 @@ export const getAdminCatalogInsight = createServerFn({ method: "POST" })
     }
 
     return (products ?? []).map((p) => {
-      const offers = (byProduct.get(p.id) ?? []).sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9));
-      const priced = offers.filter((o) => o.price != null);
-      const inStock = priced.filter((o) => o.inStock);
-      // mesma regra oficial de preço: preço médio (mediana) dos fornecedores manda
-      const pool = inStock.length ? inStock : priced;
-      const mid = pool.length ? (pool.length - 1) / 2 : 0;
-      const medianCost = pool.length
-        ? Number(((Number(pool[Math.floor(mid)].price) + Number(pool[Math.ceil(mid)].price)) / 2).toFixed(2))
-        : null;
-      const winner = pool.length
-        ? pool.reduce((a, b) =>
-            Math.abs(Number(b.price) - medianCost!) < Math.abs(Number(a.price) - medianCost!) ? b : a,
-          )
-        : null;
+      const offers = (byProduct.get(p.id) ?? []).sort(
+        (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9),
+      );
+      const official = costOf.get(p.id);
       const retail = p.retail_price == null ? null : Number(p.retail_price);
-      const cost = medianCost;
-      const syncedAt = offers
-        .map((o) => o.syncedAt)
-        .filter(Boolean)
-        .sort()
-        .at(-1) ?? null;
+      const cost = official?.cost ?? null;
+      const syncedAt =
+        offers
+          .map((o) => o.syncedAt)
+          .filter(Boolean)
+          .sort()
+          .at(-1) ?? null;
       return {
         productId: p.id,
         cost,
@@ -122,7 +151,7 @@ export const getAdminCatalogInsight = createServerFn({ method: "POST" })
         margin: retail != null && cost != null ? Number((retail - cost).toFixed(2)) : null,
         stockQuantity: p.stock_quantity,
         inStock: Boolean(p.in_stock),
-        bestSupplier: winner?.supplier ?? null,
+        bestSupplier: official?.supplier ?? null,
         offers,
         updatedAt: p.updated_at ?? null,
         lastSyncedAt: syncedAt,
@@ -146,7 +175,11 @@ export const getAdminProductRow = createServerFn({ method: "POST" })
     if (!isStaff) throw new Error("Sem permissão.");
 
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { data: row, error } = await db.from("products").select("*").eq("id", data.id).maybeSingle();
+    const { data: row, error } = await db
+      .from("products")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     if (error) throw new Error(error.message);
     return row;
   });

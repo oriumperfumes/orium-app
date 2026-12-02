@@ -1,21 +1,24 @@
 /**
  * FONTE ÚNICA DE VERDADE DO PREÇO DA ORIUM.
  *
- * Regra oficial (não alterar sem pedido explícito do dono):
- *   varejo   = menor custo disponível do fornecedor + margem de varejo
- *   atacado  = menor custo disponível do fornecedor + margem de atacado
+ * A fórmula vive no banco (`sealed_price_quote`, chamada por `pricing_compute`
+ * e gravada por `recompute_product_pricing`). Aqui só lemos os números e
+ * montamos o diagnóstico (ofertas, margens). Nenhuma conta de preço em TS.
  *
- * Depois do preço-base entra UMA única camada de preço comercial
- * (arredondamento psicológico, final ,90), limitada pelo ajuste máximo
- * configurado no Admin. Ninguém arredonda de novo depois disso.
+ * Custo: com a precificação dos lacrados LIGADA, o fornecedor "preferido"
+ * (MRX, preço no Pix) com estoque vira o custo; senão, mediana das ofertas em
+ * estoque (sem estoque em nenhuma, de todas). Variações nunca se misturam.
  *
- * "Menor custo disponível" = menor `price` entre as ofertas ATIVAS e EM ESTOQUE
- * do MESMO produto canônico. Sem estoque em nenhuma, cai para a menor oferta ativa.
- * Nunca mistura variações (volume/concentração diferentes são produtos canônicos diferentes).
+ * Preço do frasco lacrado (regra ligada, só PERFUME): fixo > estratégico
+ * (custo + acréscimo, só sinaliza) > tabela de faixas com proteção de lucro
+ * bruto e contribuição, arredondado para cima em R$ 10. Desligada, ou para
+ * outros tipos: custo + margem → preço comercial (regra de antes).
+ * Decants, atacado, promoções e pedidos já feitos não passam por aqui.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { commercialPrice, type PsychSettings } from "@/lib/commercial-price";
+import { hideConsultWhenReal, isConsultSupplier } from "@/lib/consult-supplier";
 
 export { commercialPrice };
 
@@ -60,6 +63,13 @@ export type ProductPricing = {
   /** Margem realmente obtida no preço final. */
   retailMargin: number | null;
   wholesaleMargin: number | null;
+  /** Regra que formou o preço (tabela, estrategico, fixo, margem…). Ver sealed_price_quote. */
+  rule: string | null;
+  /** Lucro bruto e contribuição (depois de taxas e custos variáveis) no preço final. */
+  grossProfit: number | null;
+  contribution: number | null;
+  /** Avisos: protegido, lucro_abaixo_minimo, contribuicao_abaixo_meta, custo_acima_referencia… */
+  flags: string[];
   psych: PsychSettings;
   wholesaleMinQuantity: number;
   offers: PricingOffer[];
@@ -82,7 +92,10 @@ async function loadMarkups(db: Db) {
 }
 
 /** Cálculo completo e auditável do preço de um produto canônico. */
-export async function calculateProductPricing(db: Db, productId: string): Promise<ProductPricing | null> {
+export async function calculateProductPricing(
+  db: Db,
+  productId: string,
+): Promise<ProductPricing | null> {
   const { data: product } = await db
     .from("products")
     .select("id, canonical_name, brand, concentration, volume_ml")
@@ -94,7 +107,7 @@ export async function calculateProductPricing(db: Db, productId: string): Promis
     db
       .from("supplier_products")
       .select(
-        "id, supplier_id, supplier_product_name, price, in_stock, url, volume_ml, concentration, active, suppliers(name, use_for_pricing)",
+        "id, supplier_id, supplier_product_name, price, in_stock, url, volume_ml, concentration, active, suppliers(name, use_for_pricing, use_for_purchasing)",
       )
       .eq("product_id", productId)
       .eq("active", true),
@@ -102,7 +115,14 @@ export async function calculateProductPricing(db: Db, productId: string): Promis
     loadMarkups(db),
   ]);
 
-  const offers: PricingOffer[] = (offersRaw ?? []).map((o) => ({
+  // fornecedor só de consulta (Rasha) some do perfume que tem fornecedor de verdade
+  const visibleRaw = hideConsultWhenReal(offersRaw ?? [], (o) =>
+    isConsultSupplier(
+      (o as { suppliers?: { use_for_pricing?: boolean; use_for_purchasing?: boolean } | null })
+        .suppliers,
+    ),
+  );
+  const offers: PricingOffer[] = visibleRaw.map((o) => ({
     supplierProductId: o.id,
     supplierId: o.supplier_id,
     supplierName: (o as { suppliers?: { name?: string } | null }).suppliers?.name ?? null,
@@ -114,54 +134,37 @@ export async function calculateProductPricing(db: Db, productId: string): Promis
     concentration: o.concentration,
   }));
 
-  // Fornecedor "só consulta" (ex.: Rasha, preço de atacado) não entra no preço do
-  // site. Só vale quando o perfume não tem nenhum outro fornecedor (produto
-  // interno, usado em pedidos): aí ele vira o custo e o fornecedor da compra.
-  const consultOnly = new Set(
-    (offersRaw ?? [])
-      .filter((o) => (o as { suppliers?: { use_for_pricing?: boolean } | null }).suppliers?.use_for_pricing === false)
-      .map((o) => o.id),
+  // Números do preço: SEMPRE da função do banco (`pricing_compute`), a mesma que
+  // grava o catálogo. Assim tela, Copilot, pedido e loja nunca divergem.
+  const { data: computedRows, error: computeError } = await db.rpc(
+    "pricing_compute" as never,
+    { p_product_id: productId } as never,
   );
-  const pricingOffers = offers.filter((o) => !consultOnly.has(o.supplierProductId));
-  const basis = pricingOffers.some((o) => o.supplierPrice != null) ? pricingOffers : offers;
-  const priced = basis.filter((o) => o.supplierPrice != null);
+  if (computeError) throw new Error(`Preço: ${computeError.message}`);
+  const k = ((Array.isArray(computedRows) ? computedRows[0] : computedRows) ?? {}) as {
+    best_cost?: number | string | null;
+    best_supplier_id?: string | null;
+    rule?: string | null;
+    table_price?: number | string | null;
+    retail_price?: number | string | null;
+    base_wholesale_price?: number | string | null;
+    wholesale_price?: number | string | null;
+    gross_profit?: number | string | null;
+    contribution?: number | string | null;
+    flags?: string[] | null;
+  };
+  const num = (v: unknown) => (v == null ? null : Number(v));
+  const baseCost = num(k.best_cost);
+  const winnerOffer = offers.find((o) => o.supplierId === k.best_supplier_id) ?? null;
+  const priced = offers.filter((o) => o.supplierPrice != null);
   const inStock = priced.filter((o) => o.inStock);
-  const pool = inStock.length ? inStock : priced;
-  // Preço médio (mediana) dos fornecedores: 200/210/220 → 210; com dois, o ponto do meio.
-  const sortedPool = [...pool].sort((a, b) => (a.supplierPrice ?? 0) - (b.supplierPrice ?? 0));
-  const mid = sortedPool.length ? (sortedPool.length - 1) / 2 : 0;
-  const medianCost = sortedPool.length
-    ? money((Number(sortedPool[Math.floor(mid)].supplierPrice) + Number(sortedPool[Math.ceil(mid)].supplierPrice)) / 2)
-    : null;
-  const winner = sortedPool.length
-    ? sortedPool.reduce((a, b) =>
-        Math.abs(Number(b.supplierPrice) - medianCost!) < Math.abs(Number(a.supplierPrice) - medianCost!) ? b : a,
-      )
-    : null;
 
   const retailMarkup = Number(override?.retail_markup ?? markups.retailMarkup);
   const wholesaleMarkup = Number(override?.wholesale_markup ?? markups.wholesaleMarkup);
-  const baseCost = medianCost;
-
-  // 1) preço-base: custo correto + margem (nunca percentual)
-  const baseRetailPrice =
-    override?.fixed_retail_price != null
-      ? money(Number(override.fixed_retail_price))
-      : baseCost != null
-        ? money(baseCost + retailMarkup)
-        : null;
-  const baseWholesalePrice =
-    override?.fixed_wholesale_price != null
-      ? money(Number(override.fixed_wholesale_price))
-      : baseCost != null
-        ? money(baseCost + wholesaleMarkup)
-        : null;
-
-  // 2) preço comercial: só uma vez, e nunca sobre preço fixado à mão
-  const retailPrice =
-    override?.fixed_retail_price != null ? baseRetailPrice : commercialPrice(baseRetailPrice, markups.psych);
-  const wholesalePrice =
-    override?.fixed_wholesale_price != null ? baseWholesalePrice : commercialPrice(baseWholesalePrice, markups.psych);
+  const retailPrice = num(k.retail_price);
+  const wholesalePrice = num(k.wholesale_price);
+  const baseRetailPrice = num(k.table_price) ?? retailPrice;
+  const baseWholesalePrice = num(k.base_wholesale_price);
 
   return {
     productId: product.id,
@@ -170,8 +173,8 @@ export async function calculateProductPricing(db: Db, productId: string): Promis
     concentration: product.concentration,
     volumeMl: product.volume_ml,
     baseCost,
-    winningSupplierId: winner?.supplierId ?? null,
-    winningSupplierName: winner?.supplierName ?? null,
+    winningSupplierId: k.best_supplier_id ?? null,
+    winningSupplierName: winnerOffer?.supplierName ?? null,
     usedOutOfStockCost: inStock.length === 0 && priced.length > 0,
     retailMarkup,
     wholesaleMarkup,
@@ -180,46 +183,38 @@ export async function calculateProductPricing(db: Db, productId: string): Promis
     retailPrice,
     wholesalePrice,
     retailAdjustment:
-      baseRetailPrice != null && retailPrice != null ? money(baseRetailPrice - retailPrice) : 0,
+      baseRetailPrice != null && retailPrice != null
+        ? Math.max(0, money(baseRetailPrice - retailPrice))
+        : 0,
     wholesaleAdjustment:
-      baseWholesalePrice != null && wholesalePrice != null ? money(baseWholesalePrice - wholesalePrice) : 0,
+      baseWholesalePrice != null && wholesalePrice != null
+        ? Math.max(0, money(baseWholesalePrice - wholesalePrice))
+        : 0,
     retailMargin: baseCost != null && retailPrice != null ? money(retailPrice - baseCost) : null,
-    wholesaleMargin: baseCost != null && wholesalePrice != null ? money(wholesalePrice - baseCost) : null,
+    wholesaleMargin:
+      baseCost != null && wholesalePrice != null ? money(wholesalePrice - baseCost) : null,
+    rule: k.rule ?? null,
+    grossProfit: num(k.gross_profit),
+    contribution: num(k.contribution),
+    flags: Array.isArray(k.flags) ? k.flags : [],
     psych: markups.psych,
     wholesaleMinQuantity: markups.wholesaleMinQuantity,
     offers: offers.sort((a, b) => (a.supplierPrice ?? 1e9) - (b.supplierPrice ?? 1e9)),
   };
 }
 
-/** Grava no banco o preço calculado (mesma fórmula, um só lugar). */
-export async function persistProductPricing(db: Db, productId: string): Promise<ProductPricing | null> {
-  const pricing = await calculateProductPricing(db, productId);
-  if (!pricing) return null;
-
-  await db.from("product_costs").upsert(
-    {
-      product_id: productId,
-      best_cost: pricing.baseCost,
-      best_supplier_id: pricing.winningSupplierId,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "product_id" },
-  );
-
-  await db
-    .from("products")
-    .update({
-      base_retail_price: pricing.baseRetailPrice,
-      base_wholesale_price: pricing.baseWholesalePrice,
-      retail_price: pricing.retailPrice,
-      wholesale_price: pricing.wholesalePrice,
-      // disponibilidade do fornecedor; o gatilho central soma estoque local e override
-      supplier_available: pricing.offers.some((o) => o.inStock),
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", productId);
-
-  return pricing;
+/**
+ * Grava no banco o preço calculado. Quem grava é o próprio banco
+ * (`recompute_product_pricing`, a mesma função do gatilho das ofertas),
+ * que também registra o histórico de custo/preço.
+ */
+export async function persistProductPricing(
+  db: Db,
+  productId: string,
+): Promise<ProductPricing | null> {
+  const { error } = await db.rpc("recompute_product_pricing", { p_product_id: productId });
+  if (error) throw new Error(`Preço: ${error.message}`);
+  return calculateProductPricing(db, productId);
 }
 
 /** Recalcula em lotes todo o catálogo. Devolve o próximo cursor ou null quando termina. */
@@ -230,7 +225,7 @@ export async function recalculateAllPricing(db: Db, cursor = 0, batch = 200) {
     .order("created_at", { ascending: true })
     .range(cursor, cursor + batch - 1);
 
-  for (const row of ids ?? []) await persistProductPricing(db, row.id);
+  for (const row of ids ?? []) await db.rpc("recompute_product_pricing", { p_product_id: row.id });
 
   const processed = (ids ?? []).length;
   return {

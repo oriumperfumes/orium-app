@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { hideConsultWhenReal } from "@/lib/consult-supplier";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { perfumeKey, plain, sameVariant, variantOf, type Variant } from "@/lib/perfume-key";
 
@@ -163,7 +164,9 @@ export const composerSupply = createServerFn({ method: "GET" })
         });
       }
     }
-    for (const list of Object.values(byProduct)) list.sort(order);
+    // Fornecedor só de consulta (Rasha) serve para perfumes que NÃO temos:
+    // em perfume com fornecedor de verdade ele não aparece como opção de compra.
+    for (const [id, list] of Object.entries(byProduct)) byProduct[id] = hideConsultWhenReal(list, (o) => o.consult).sort(order);
     const extras = [...groups.values()];
     extras.forEach((e) => e.offers.sort(order));
     extras.sort((a, b) => Number(!!b.imageUrl) - Number(!!a.imageUrl) || a.name.localeCompare(b.name));

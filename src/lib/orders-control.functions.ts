@@ -9,6 +9,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isConsultSupplier } from "@/lib/consult-supplier";
 
 async function requireStaff(context: { supabase: any; userId: string }) {
   const { data: isStaff } = await context.supabase.rpc("is_staff", { _user_id: context.userId });
@@ -72,7 +73,7 @@ export const purchaseBoard = createServerFn({ method: "GET" })
     const supplierIds = [...new Set(rows.map((r) => r.supplier_id).filter(Boolean))];
     const [{ data: products }, { data: suppliers }, { data: sources }, { data: offers }] = await Promise.all([
       db.from("products").select("id, canonical_name, brand, image_url, volume_ml").in("id", productIds.length ? productIds : ["00000000-0000-0000-0000-000000000000"]),
-      db.from("suppliers").select("id, name, phone, min_order"),
+      db.from("suppliers").select("id, name, phone, min_order, use_for_pricing, use_for_purchasing"),
       db.from("restock_item_sources").select("restock_item_id, order_id, quantity").in("restock_item_id", rows.map((r) => r.id)),
       db
         .from("supplier_products")
@@ -96,11 +97,13 @@ export const purchaseBoard = createServerFn({ method: "GET" })
     const oMap = new Map((orders ?? []).map((o: any) => [o.id, o]));
     void supplierIds;
 
+    const consultIds = new Set(((suppliers ?? []) as any[]).filter((x) => isConsultSupplier(x)).map((x) => x.id as string));
     const out: PurchaseItem[] = rows.map((r) => {
       const p: any = pMap.get(r.product_id) ?? {};
       const unitCost = Number(r.unit_cost ?? 0);
       const best = (offers ?? [])
-        .filter((o: any) => o.product_id === r.product_id && o.supplier_id !== r.supplier_id)
+        // fornecedor só de consulta (Rasha) nunca é sugerido como "mais barato"
+        .filter((o: any) => o.product_id === r.product_id && o.supplier_id !== r.supplier_id && !consultIds.has(o.supplier_id))
         .map((o: any) => ({ supplier: sMap.get(o.supplier_id) ?? "Outro fornecedor", cost: Number(o.normalized_cost ?? o.price ?? 0) }))
         .filter((o: any) => o.cost > 0)
         .sort((a: any, b: any) => a.cost - b.cost)[0];
