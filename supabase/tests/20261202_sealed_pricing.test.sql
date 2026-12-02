@@ -28,7 +28,10 @@ BEGIN
         ('desligado = regra antiga', 100, 'PERFUME', NULL, NULL, false, NULL, s || '{"sealed_pricing_active":false}', 240, 'margem'),
         ('desligado ignora acréscimo do estratégico', 215, 'PERFUME', NULL, 155, true, 215, s || '{"sealed_pricing_active":false}', 355, 'margem'),
         ('desligado mantém fixo', 490, 'PERFUME', 529.90, 160, true, 490, s || '{"sealed_pricing_active":false}', 529.90, 'fixo'),
-        ('outros tipos = regra antiga', 60, 'BODY_SPLASH', NULL, NULL, false, NULL, s, 200, 'margem')
+        ('outros tipos = regra antiga', 60, 'BODY_SPLASH', NULL, NULL, false, NULL, s, 200, 'margem'),
+        ('fixo abaixo do mínimo sobe (Eclaire 230/349,90 → 360)', 230, 'PERFUME', 349.90, NULL, false, NULL, s, 360, 'fixo'),
+        ('estratégico com acréscimo < 130 sobe até o mínimo', 200, 'PERFUME', NULL, 100, true, NULL, s, 330, 'estrategico'),
+        ('margem própria < 130 em outro tipo sobe', 60, 'BODY_SPLASH', NULL, 50, false, NULL, s, 190, 'margem')
       ) c(label, cost, ptype, fixed, markup, strat, refc, st, want, want_rule)
       CROSS JOIN LATERAL public.sealed_price_quote(c.cost, c.ptype, c.fixed, c.markup, c.strat, c.refc, c.st) q
   LOOP
