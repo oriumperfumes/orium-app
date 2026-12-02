@@ -169,6 +169,7 @@ bun run dev              # abre em http://localhost:<porta mostrada no terminal>
 
 | Data | O que | Verificação |
 |---|---|---|
+| 02/12/2026 | Tabela dos lacrados: faixa "até R$ 390 → R$ 520" trocada por "até R$ 400 → R$ 550" (pedido do dono: custo de R$ 351 a R$ 400 vende por R$ 550) | 17 preços mudaram (13 subiram de 520, 4 desceram de 590); todos com lucro ≥ R$ 150 |
 | 02/12/2026 | Rasha some das listas de fornecedores de perfumes que já têm fornecedor de verdade (cartão da equipe, Precificação, produto, Compras, Novo pedido) | teste da regra 3/3 · tsc ok · build ok · banco: 0 custos e 0 compras abertas com a Rasha · tela não verificada |
 | 02/12/2026 | 7 ofertas da MRX ligadas ao perfume errado corrigidas (Fakhar Rose R$ 280 → 350, Masa 330 → 350); cartão da equipe passa a usar o custo oficial | preços conferidos no banco após recálculo · tsc ok · Habik/Kingdom/So Candid pendentes (versões misturadas) |
 | 02/12/2026 | Lucro mínimo de R$ 130 em todo preço automático (fixo/estratégico/outros tipos também sobem) | casos novos 6/6 (rollback) · recálculo: 0 automáticos abaixo de R$ 130 · Eclaire 349,90 → 360 · 4 produtos cadastrados à mão subidos à mão para custo + R$ 130 · conferido: 0 produtos ativos abaixo de R$ 130 · histórico registrou as 4 mudanças |
