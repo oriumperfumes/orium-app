@@ -18,6 +18,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { commercialPrice, type PsychSettings } from "@/lib/commercial-price";
+import { hideConsultWhenReal, isConsultSupplier } from "@/lib/consult-supplier";
 
 export { commercialPrice };
 
@@ -106,7 +107,7 @@ export async function calculateProductPricing(
     db
       .from("supplier_products")
       .select(
-        "id, supplier_id, supplier_product_name, price, in_stock, url, volume_ml, concentration, active, suppliers(name, use_for_pricing)",
+        "id, supplier_id, supplier_product_name, price, in_stock, url, volume_ml, concentration, active, suppliers(name, use_for_pricing, use_for_purchasing)",
       )
       .eq("product_id", productId)
       .eq("active", true),
@@ -114,7 +115,14 @@ export async function calculateProductPricing(
     loadMarkups(db),
   ]);
 
-  const offers: PricingOffer[] = (offersRaw ?? []).map((o) => ({
+  // fornecedor só de consulta (Rasha) some do perfume que tem fornecedor de verdade
+  const visibleRaw = hideConsultWhenReal(offersRaw ?? [], (o) =>
+    isConsultSupplier(
+      (o as { suppliers?: { use_for_pricing?: boolean; use_for_purchasing?: boolean } | null })
+        .suppliers,
+    ),
+  );
+  const offers: PricingOffer[] = visibleRaw.map((o) => ({
     supplierProductId: o.id,
     supplierId: o.supplier_id,
     supplierName: (o as { suppliers?: { name?: string } | null }).suppliers?.name ?? null,

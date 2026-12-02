@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hideConsultWhenReal, isConsultSupplier } from "@/lib/consult-supplier";
 
 /**
  * Camada operacional do catálogo (Visão Admin).
@@ -46,7 +47,11 @@ type OfferRow = {
   stock_quantity: number | null;
   url: string | null;
   last_synced_at: string;
-  suppliers?: { name?: string | null } | null;
+  suppliers?: {
+    name?: string | null;
+    use_for_pricing?: boolean | null;
+    use_for_purchasing?: boolean | null;
+  } | null;
 };
 
 export const getAdminCatalogInsight = createServerFn({ method: "POST" })
@@ -70,7 +75,7 @@ export const getAdminCatalogInsight = createServerFn({ method: "POST" })
       db
         .from("supplier_products")
         .select(
-          "product_id, supplier_id, supplier_product_name, price, in_stock, stock_quantity, url, last_synced_at, suppliers(name)",
+          "product_id, supplier_id, supplier_product_name, price, in_stock, stock_quantity, url, last_synced_at, suppliers(name, use_for_pricing, use_for_purchasing)",
         )
         .in("product_id", ids)
         .eq("active", true),
@@ -98,7 +103,19 @@ export const getAdminCatalogInsight = createServerFn({ method: "POST" })
     );
 
     const byProduct = new Map<string, AdminOffer[]>();
+    // fornecedor só de consulta (Rasha) some do perfume que tem fornecedor de verdade
+    const rowsByProduct = new Map<string, OfferRow[]>();
     for (const raw of (offersRaw ?? []) as OfferRow[]) {
+      if (!raw.product_id) continue;
+      (
+        rowsByProduct.get(raw.product_id) ??
+        rowsByProduct.set(raw.product_id, []).get(raw.product_id)!
+      ).push(raw);
+    }
+    const visibleRows = [...rowsByProduct.values()].flatMap((list) =>
+      hideConsultWhenReal(list, (r) => isConsultSupplier(r.suppliers)),
+    );
+    for (const raw of visibleRows) {
       if (!raw.product_id) continue;
       const list = byProduct.get(raw.product_id) ?? [];
       list.push({

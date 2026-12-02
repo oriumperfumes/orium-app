@@ -2,6 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { hideConsultWhenReal, isConsultSupplier } from "@/lib/consult-supplier";
 
 async function ctx() {
   const { copilotContext, bearer } = await import("@/lib/copilot/context.server");
@@ -29,7 +30,7 @@ export const productAdminState = createServerFn({ method: "POST" })
       db.from("product_costs").select("best_cost, best_supplier_id").eq("product_id", data.productId).maybeSingle(),
       automaticPrice(c, data.productId),
       productHistory(c, data.productId),
-      db.from("supplier_products").select("id, supplier_id, supplier_product_name, price, in_stock, last_synced_at, suppliers(name)").eq("product_id", data.productId),
+      db.from("supplier_products").select("id, supplier_id, supplier_product_name, price, in_stock, last_synced_at, suppliers(name, use_for_pricing, use_for_purchasing)").eq("product_id", data.productId),
     ]);
     const num = (v: unknown) => (v == null ? null : Number(v));
     return {
@@ -52,7 +53,8 @@ export const productAdminState = createServerFn({ method: "POST" })
       cost: num(p.manual_cost) ?? num(cost?.best_cost),
       bestSupplierId: (cost?.best_supplier_id ?? null) as string | null,
       auto: auto ? { retail: num(auto.retail), wholesale: num(auto.wholesale) } : null,
-      offers: (offers ?? []).map((x: any): { id: string; supplierId: string; supplier: string; name: string; price: number | null; inStock: boolean; syncedAt: string | null } => ({
+      // fornecedor só de consulta (Rasha) some do perfume que tem fornecedor de verdade
+      offers: hideConsultWhenReal((offers ?? []) as any[], (x: any) => isConsultSupplier(x.suppliers)).map((x: any): { id: string; supplierId: string; supplier: string; name: string; price: number | null; inStock: boolean; syncedAt: string | null } => ({
         id: x.id as string,
         supplierId: x.supplier_id as string,
         supplier: (x.suppliers?.name ?? "Fornecedor") as string,
