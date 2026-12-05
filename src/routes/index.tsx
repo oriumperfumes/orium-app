@@ -22,6 +22,7 @@ import { smoothScrollToEl } from "@/lib/smooth-scroll";
 import { SortMenu } from "@/components/orium/SortMenu";
 import { HomeBrands } from "@/components/orium/HomeBrands";
 import { HomeContact } from "@/components/orium/HomeContact";
+import { HomeStore } from "@/components/orium/HomeStore";
 import { HomeShortcuts } from "@/components/orium/HomeShortcuts";
 import { QuickCategories, type QuickItem } from "@/components/orium/QuickCategories";
 
@@ -1017,8 +1018,14 @@ function Catalog() {
         ) : null}
         {/* com perfume em Negociação, ela abre a Home e os cartões Decants/Frascos descem */}
         {showHero && negotiation.has ? <NegotiationShowcase /> : null}
+        {/* quem somos antes da vitrine: a loja física e o atendimento */}
         {showHero ? (
-          <div className={negotiation.has ? "mt-10 tab:mt-12" : undefined}>
+          <div className={negotiation.has ? "mt-12 tab:mt-14" : "mt-6 tab:mt-10"}>
+            <HomeStore />
+          </div>
+        ) : null}
+        {showHero ? (
+          <div className="mt-12 tab:mt-14">
             <HomeShortcuts onExplore={scrollToGrid} total={perfumeCount} />
           </div>
         ) : null}

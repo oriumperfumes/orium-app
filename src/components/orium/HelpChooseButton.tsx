@@ -54,7 +54,7 @@ export function HelpChooseButton({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-bold text-white">Quer ajuda para escolher?</span>
-        <span className="block text-[13px] text-[#A9A9A9]">Fale com a gente no WhatsApp</span>
+        <span className="block text-[13px] text-[#A9A9A9]">Quem responde é a equipe da nossa loja, no WhatsApp</span>
       </span>
       <ChevronRight className="size-5 shrink-0 text-[#8C8C8C]" strokeWidth={2.2} />
     </button>

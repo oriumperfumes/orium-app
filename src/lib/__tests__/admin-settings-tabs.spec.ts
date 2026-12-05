@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { parseSettingsSearch, SETTINGS_TABS } from "../admin-settings-tabs";
 
 describe("Configurações — abas, links e regressões de navegação", () => {
-  it("mantém apenas Entregas, Integrações e IA, sem aba de mero atalho", () => {
-    expect(SETTINGS_TABS.map(t => t.id)).toEqual(["entregas", "integracoes", "ia"]);
+  it("mantém Entregas, Equipe, Loja física, Integrações e IA, sem aba de mero atalho", () => {
+    expect(SETTINGS_TABS.map(t => t.id)).toEqual(["entregas", "equipe", "loja", "integracoes", "ia"]);
     expect(new Set(SETTINGS_TABS.map(t => t.id)).size).toBe(SETTINGS_TABS.length);
   });
 

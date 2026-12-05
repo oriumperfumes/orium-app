@@ -2,6 +2,7 @@
 export const SETTINGS_TABS = [
   { id: "entregas", label: "Entregas", description: "Origem, retirada, frete e embalagens." },
   { id: "equipe", label: "Equipe", description: "Quem acessa o painel Admin: donos e admins." },
+  { id: "loja", label: "Loja física", description: "Fotos da loja que aparecem na Home, em “Nossa loja”." },
   { id: "integracoes", label: "Integrações", description: "Conexões externas já disponíveis." },
   { id: "ia", label: "Inteligência Artificial", description: "OpenAI, modelos, consumo e Copilot." },
 ] as const;
