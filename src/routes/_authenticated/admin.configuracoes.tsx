@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { maskCep, dateBR } from "@/lib/format";
 import { SETTINGS_TABS, parseSettingsSearch, type SettingsTab, type AiSection } from "@/lib/admin-settings-tabs";
+import { StorePhotosSettings } from "@/components/orium/admin/StorePhotosSettings";
 import {
   getShippingStatus,
   getShippingIntegration,
@@ -113,6 +114,12 @@ function AdminSettings() {
         {showTab("equipe") && (
           <section id="settings-panel-equipe" role="tabpanel" aria-labelledby="settings-tab-equipe" hidden={activeTab !== "equipe"} className="min-w-0">
             <TeamSettings />
+          </section>
+        )}
+
+        {showTab("loja") && (
+          <section id="settings-panel-loja" role="tabpanel" aria-labelledby="settings-tab-loja" hidden={activeTab !== "loja"} className="min-w-0">
+            <StorePhotosSettings />
           </section>
         )}
 

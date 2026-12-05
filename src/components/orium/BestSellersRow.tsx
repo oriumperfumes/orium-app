@@ -107,9 +107,9 @@ export function BestSellersRow({
 
   return (
     <section ref={section} aria-label="Mais vendidos" className={cn("mb-6", visible ? "reveal-in" : "reveal-pre")}>
-      <h2 className="home-title">Os mais vendidos</h2>
+      <h2 className="home-title">Os que mais saem do balcão</h2>
       <div className="mb-5 flex items-end gap-3">
-        <p className="home-subtitle min-w-0 flex-1 lg:max-w-none">As fragrâncias mais escolhidas pelos nossos clientes.</p>
+        <p className="home-subtitle min-w-0 flex-1 lg:max-w-none">O que nossos clientes mais levam, na loja e aqui no site.</p>
         <div className="flex shrink-0 items-center gap-2">
           {onSeeAll ? (
             <button

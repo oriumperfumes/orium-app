@@ -14,7 +14,7 @@ export function HomeContact() {
   return (
     <section
       ref={ref}
-      aria-label="Fale com a gente"
+      aria-label="Fale com a gente no WhatsApp"
       className={cn(
         "mt-14 rounded-[30px] bg-[#1A1A1A] px-6 py-9 text-center tab:mx-auto tab:max-w-xl lg:mt-24 lg:flex lg:max-w-none lg:items-center lg:justify-between lg:gap-10 lg:rounded-[36px] lg:px-14 lg:py-12 lg:text-left",
         seen ? "home-cards-in" : "home-cards-pre",
@@ -25,13 +25,15 @@ export function HomeContact() {
           className="home-card text-[34px] leading-[1.08] font-bold tracking-[-0.03em] text-white lg:text-[44px]"
           style={{ "--card-d": "0ms" } as React.CSSProperties}
         >
-          Fale com a gente.
+          Do outro lado, tem gente.
         </h2>
         <p
-          className="home-card mx-auto mt-3 max-w-[26ch] text-[16px] leading-[1.45] text-[#A8A8A8] lg:mx-0 lg:max-w-[40ch] lg:text-[17px]"
+          className="home-card mx-auto mt-3 max-w-[34ch] text-[16px] leading-[1.45] text-[#A8A8A8] lg:mx-0 lg:max-w-[48ch] lg:text-[17px]"
           style={{ "--card-d": "60ms" } as React.CSSProperties}
         >
-          Pedidos, dúvidas e atacado a partir de 6 peças, direto pelo WhatsApp.
+          Conta o perfume que você usa hoje, a ocasião ou só o que você gosta de sentir. A gente
+          indica com calma, do jeito que faz no balcão. Atacado a partir de 6 peças também é por
+          aqui.
         </p>
       </div>
       <div className="lg:flex lg:shrink-0 lg:items-center lg:gap-7">

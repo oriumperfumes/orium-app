@@ -118,7 +118,22 @@ Regra (com a chave ligada, só `product_type = 'PERFUME'`):
 
 Estratégicos cadastrados em 02/12/2026 (id do produto na migration): Liquid Brun (+135), Vulcan Feu (+160), Asad Bourbon (+155), Asad **Tradicional** (+140), Queen of Arabia (+160; o preço fixo antigo 529,90 só vale desligado), Club de Nuit Maleka (+165), Tharwah Gold (+195), Attar Al Wesal (+130), Sabah Al Ward **tradicional** (+145).
 
-### 4.5 Outras áreas (onde olhar primeiro)
+### 4.5 Home humanizada e loja física (entregue em 05/12/2026)
+
+A Home passou a apresentar a Orium como **loja de verdade em Itaguaí** antes da vitrine.
+
+| O quê | Onde |
+|---|---|
+| Topo (vídeo) com texto novo: "Loja de perfumes árabes em Itaguaí · RJ" / "Perfume árabe original, escolhido com a gente." + botão "Conhecer a loja" (rola até `#nossa-loja`) | `src/components/orium/HomeHero.tsx` (modo Black não mudou) |
+| Seção **Nossa loja** logo após o topo: história curta, "Como chegar" (Google Maps), "Pedir uma indicação" (WhatsApp), fotos da loja e 4 pilares (provar com decant, gente de verdade no WhatsApp, retirada/entrega, original e lacrado) | `src/components/orium/HomeStore.tsx` (`STORE_ADDRESS`, `STORE_MAPS_URL`, `useStorePhotos`) |
+| Fotos da loja: tabela `store_photos` (RLS: visitante lê só ativas; equipe gerencia) + bucket público `loja` (só WebP, 5 MB). Envio no Admin › **Configurações › Loja física** (otimiza no navegador com `optimizePhoto`), com legenda, ordem, esconder e apagar | `src/components/orium/admin/StorePhotosSettings.tsx`, `src/lib/store-photos.functions.ts`, migration `20261205120000_fotos_da_loja.sql` (**aplicada em produção**) |
+| **Sem foto**, a seção mostra um cartão com endereço e "Abrir no mapa" — nunca imagem gerada ou de banco de imagens | `StoreCard` em `HomeStore.tsx` |
+| Página do perfume: bloco "Quer sentir antes? Venha à loja" / "Ou prove em casa" (decant 2 ml) / "Original e lacrado" no lugar da linha "Loja física em Itaguaí · Produtos 100% originais" | `src/components/orium/StoreTrust.tsx` |
+| Textos: "Os que mais saem do balcão", "As casas árabes que a gente mais traz", fecho "Do outro lado, tem gente.", ajuda "Quem responde é a equipe da nossa loja", endereço no rodapé | `BestSellersRow`, `HomeBrands`, `HomeContact`, `HelpChooseButton`, `SiteFooter` |
+
+Regra de texto: só fato da loja (endereço R. Nilo Peçanha, 156 – Centro – Itaguaí/RJ, vem de `shipping_settings`; decants 2/5/10 ml; retirada grátis; WhatsApp). **Sem horário de funcionamento** no site (não está cadastrado em lugar nenhum) e **sem depoimentos** inventados.
+
+### 4.6 Outras áreas (onde olhar primeiro)
 
 - Venda no balcão (gravação): `src/components/orium/admin/store-sales/*`, `src/lib/store-sales.functions.ts`, RPC `store_sale_commit`.
 - CRM / WhatsApp: `src/lib/crm*.ts`, `src/lib/wa-insights.server.ts`, `src/lib/crm-wa.functions.ts`, `bridge/`.
@@ -161,6 +176,7 @@ bun run dev              # abre em http://localhost:<porta mostrada no terminal>
 - O arquivo `supabase/tests/20261125_negotiation_sales.test.sql` não foi rodado por inteiro (precisa do baseline do banco); as mesmas verificações de acesso (anon, cliente comum, pago ≤ preço) foram rodadas direto em produção dentro de uma transação desfeita: 3 de 3 passaram.
 - `supabase/config.toml` com `project_id` errado; `orium-app-homolog` e o Supabase OriumApp possivelmente sem uso; branches antigas já mergeadas ainda no GitHub.
 - A tabela `integration_secrets` guarda tokens no próprio banco (valores não foram lidos): avaliar mover para o cofre do Supabase.
+- Fotos da loja física: **nenhuma enviada ainda** — enviar em Admin › Configurações › Loja física (fachada, balcão, prateleiras, equipe). Horário de funcionamento não existe no sistema.
 - Precificação dos lacrados: **chave LIGADA em 02/12/2026** a pedido do dono (550 preços recalculados, 94 protegidos). Taxas e custos por venda (cartão, bolsa, fita, mostruário) ainda **zerados**: preencher no painel. Produtos cadastrados à mão (`source='manual'`/`manual_pricing`) ficam fora do automático: em 02/12 quatro deles estavam com lucro < R$ 130 e foram subidos à mão a pedido do dono para custo + R$ 130 arredondado (Ornament 300 → 320, Philos Messenger e Pink Eclipse 369,90 → 380, Bidaya griss 300 → 340). Eles **não** acompanham o custo sozinhos: se o custo deles mudar, conferir à mão. Tela do painel **não verificada no navegador** (Admin exige login); verificados: 17 casos da fórmula, desligado = 769/769 preços iguais, permissões (cliente comum bloqueado; dono preview/salvar/recalcular), tsc e build. Tharwah Gold está esgotado na MRX: com a chave ligada usa o custo da Smart Mania (R$ 350 → R$ 550, aviso "Custo subiu").
 - Se a ponte do WhatsApp está no ar: não verificado. (Deploy: ver seção 2 — manual por Wrangler; plano é ligar Workers Builds à `main`.)
 - **Deploy da venda na Negociação ainda não está no ar** (conferido em 25/11/2026 ~21h50 UTC): o PR #41 foi para a `main` às 20h12 UTC, mas o arquivo publicado `admin.negociacao-Bqe4HDl3.js` em `oriumperfumes.com` não tem "Venda e pagamento" nem "Salvar venda" (o botão do painel ainda diz "Concluir"). A `main` compila (`tsc` ok, `bun run build` ok, o pacote gerado traz o cartão). Ou seja: o merge **não publica sozinho** (deploy é manual, ver seção 2) — publicar com `wrangler deploy` ou ligar Workers Builds. Ao abrir o Admin depois, recarregar a página (o `sw.js` guarda `/assets/*`).
@@ -169,6 +185,7 @@ bun run dev              # abre em http://localhost:<porta mostrada no terminal>
 
 | Data | O que | Verificação |
 |---|---|---|
+| 05/12/2026 | Home humanizada: topo com texto de loja física, seção "Nossa loja" (fotos reais pelo Admin › Configurações › Loja física, endereço, mapa, pilares), bloco da loja na página do perfume, textos mais humanos | tsc ok · vitest 127/127 (inclui o teste de abas que falhava) · build ok · Home e página do perfume vistas no celular e computador (local, sem erro no console) · RLS: visitante lê só ativas e não grava · **galeria com fotos não verificada** (ainda não há foto) |
 | 02/12/2026 | Tabela dos lacrados: faixa "até R$ 390 → R$ 520" trocada por "até R$ 400 → R$ 550" (pedido do dono: custo de R$ 351 a R$ 400 vende por R$ 550) | 17 preços mudaram (13 subiram de 520, 4 desceram de 590); todos com lucro ≥ R$ 150 |
 | 02/12/2026 | Rasha some das listas de fornecedores de perfumes que já têm fornecedor de verdade (cartão da equipe, Precificação, produto, Compras, Novo pedido) | teste da regra 3/3 · tsc ok · build ok · banco: 0 custos e 0 compras abertas com a Rasha · tela não verificada |
 | 02/12/2026 | 7 ofertas da MRX ligadas ao perfume errado corrigidas (Fakhar Rose R$ 280 → 350, Masa 330 → 350); cartão da equipe passa a usar o custo oficial | preços conferidos no banco após recálculo · tsc ok · Habik/Kingdom/So Candid pendentes (versões misturadas) |

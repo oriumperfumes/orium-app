@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { OriumLogoLink } from "@/components/orium/OriumLogo";
 import { HelpChooseSheetTrigger } from "@/components/orium/HelpChooseButton";
+import { STORE_ADDRESS, STORE_MAPS_URL } from "@/components/orium/HomeStore";
 
 const WHATSAPP = "5521977174508";
 const PHONE_LABEL = "(21) 97717-4508";
@@ -17,7 +18,11 @@ export function SiteFooter() {
     <footer className="text-[#8C8C8C]">
       {/* celular e tablet */}
       <p className="shell pt-2 pb-[calc(6.5rem+env(safe-area-inset-bottom))] text-center text-[12px] leading-relaxed lg:hidden">
-        Orium Perfumes · Perfumes árabes em decants e frascos · WhatsApp {PHONE_LABEL}
+        Orium Perfumes · Loja de perfumes árabes ·{" "}
+        <a href={STORE_MAPS_URL} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
+          {STORE_ADDRESS}
+        </a>{" "}
+        · WhatsApp {PHONE_LABEL}
         <br />
         <Link to={"/privacidade" as never} className="underline-offset-2 hover:underline">
           Privacidade
@@ -34,8 +39,17 @@ export function SiteFooter() {
           <div>
             <OriumLogoLink className="[&_span]:h-[40px] [&_span]:w-[30px]" />
             <p className="mt-5 max-w-[34ch] text-[15px] leading-relaxed text-[#A9A9A9]">
-              Perfumes árabes em decants e frascos. Prove em 2, 5 ou 10 ml antes de levar o frasco.
+              Loja de perfumes árabes em Itaguaí. Prove em 2, 5 ou 10 ml antes de levar o frasco, com
+              atendimento de gente de verdade.
             </p>
+            <a
+              href={STORE_MAPS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block text-[14px] text-[#A9A9A9] underline-offset-2 hover:text-white hover:underline"
+            >
+              {STORE_ADDRESS}
+            </a>
           </div>
           <nav aria-label="Loja">
             <p className="text-[13px] font-semibold tracking-[0.06em] text-white uppercase">Loja</p>

@@ -27,7 +27,7 @@ export function HomeBrands({
       aria-label="Marcas"
       className={cn("mt-12 tab:mt-14", seen ? "home-cards-in" : "home-cards-pre")}
     >
-      <h2 className="home-title max-w-[9.5em]">As marcas que você procura.</h2>
+      <h2 className="home-title max-w-[11em]">As casas árabes que a gente mais traz.</h2>
       <div className="mt-5 grid grid-cols-2 gap-2.5 tab:grid-cols-3 tab:gap-3">
         {top.map((b, i) => (
           <button

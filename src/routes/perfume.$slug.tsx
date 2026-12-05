@@ -30,6 +30,7 @@ import { SimilarPerfumes } from "@/components/orium/SimilarPerfumes";
 import { usePublicPricingSettings } from "@/lib/pricing-settings";
 import { AdminInternalSection } from "@/components/orium/AdminInternalSection";
 import { HelpChooseButton } from "@/components/orium/HelpChooseButton";
+import { StoreTrust } from "@/components/orium/StoreTrust";
 import { ProductPurchase, type BuyMode } from "@/components/orium/ProductPurchase";
 import { consultLink, isOnRequest, useConsultIds } from "@/lib/price-on-request";
 import { ProductScent } from "@/components/orium/ProductScent";
@@ -358,10 +359,7 @@ function ProductPageContent({
               decantMl={showDecant ? localDecantSize : null}
             />
 
-            <p className="mt-4 flex items-center justify-center gap-2 text-[12.5px] font-medium text-[#8C8C8C]">
-              <span aria-hidden className="size-1 rounded-full bg-[#FFD599]" />
-              Loja física em Itaguaí · Produtos 100% originais
-            </p>
+            <StoreTrust decant={decantOk && !onRequest} />
 
             <AdminInternalSection productId={data.id} name={productTitle(data.canonical_name)} />
             </div>
