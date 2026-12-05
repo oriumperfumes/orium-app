@@ -118,20 +118,19 @@ Regra (com a chave ligada, só `product_type = 'PERFUME'`):
 
 Estratégicos cadastrados em 02/12/2026 (id do produto na migration): Liquid Brun (+135), Vulcan Feu (+160), Asad Bourbon (+155), Asad **Tradicional** (+140), Queen of Arabia (+160; o preço fixo antigo 529,90 só vale desligado), Club de Nuit Maleka (+165), Tharwah Gold (+195), Attar Al Wesal (+130), Sabah Al Ward **tradicional** (+145).
 
-### 4.5 Home humanizada e loja física (entregue em 05/12/2026)
+### 4.5 Home humanizada e loja física (05/12/2026, refeita no mesmo dia)
 
-A Home passou a apresentar a Orium como **loja de verdade em Itaguaí** antes da vitrine.
+Primeira versão (topo com 2 botões + seção "Nossa loja" logo após o topo, com texto longo, cartão vazio sem foto e 4 parágrafos) foi **reprovada pelo dono** ("experiência horrível"): empurrava os perfumes para baixo. Versão atual — **o produto abre a Home; o lado humano aparece em toques curtos**:
 
 | O quê | Onde |
 |---|---|
-| Topo (vídeo) com texto novo: "Loja de perfumes árabes em Itaguaí · RJ" / "Perfume árabe original, escolhido com a gente." + botão "Conhecer a loja" (rola até `#nossa-loja`) | `src/components/orium/HomeHero.tsx` (modo Black não mudou) |
-| Seção **Nossa loja** logo após o topo: história curta, "Como chegar" (Google Maps), "Pedir uma indicação" (WhatsApp), fotos da loja e 4 pilares (provar com decant, gente de verdade no WhatsApp, retirada/entrega, original e lacrado) | `src/components/orium/HomeStore.tsx` (`STORE_ADDRESS`, `STORE_MAPS_URL`, `useStorePhotos`) |
-| Fotos da loja: tabela `store_photos` (RLS: visitante lê só ativas; equipe gerencia) + bucket público `loja` (só WebP, 5 MB). Envio no Admin › **Configurações › Loja física** (otimiza no navegador com `optimizePhoto`), com legenda, ordem, esconder e apagar | `src/components/orium/admin/StorePhotosSettings.tsx`, `src/lib/store-photos.functions.ts`, migration `20261205120000_fotos_da_loja.sql` (**aplicada em produção**) |
-| **Sem foto**, a seção mostra um cartão com endereço e "Abrir no mapa" — nunca imagem gerada ou de banco de imagens | `StoreCard` em `HomeStore.tsx` |
-| Página do perfume: bloco "Quer sentir antes? Venha à loja" / "Ou prove em casa" (decant 2 ml) / "Original e lacrado" no lugar da linha "Loja física em Itaguaí · Produtos 100% originais" | `src/components/orium/StoreTrust.tsx` |
-| Textos: "Os que mais saem do balcão", "As casas árabes que a gente mais traz", fecho "Do outro lado, tem gente.", ajuda "Quem responde é a equipe da nossa loja", endereço no rodapé | `BestSellersRow`, `HomeBrands`, `HomeContact`, `HelpChooseButton`, `SiteFooter` |
+| Topo limpo: "Perfume árabe original, escolhido com a gente." + "Loja em Itaguaí · atendimento humano" + **um** botão ("Explorar perfumes"); "Conhecer a loja" só como link de texto do tablet em diante | `src/components/orium/HomeHero.tsx` (modo Black não mudou) |
+| **Nossa loja**: UM cartão curto **depois dos mais vendidos** (antes das marcas): título, uma linha, selos em pílula (Prove com decant · Atendimento humano · Retirada grátis · Original e lacrado) e "Como chegar" com endereço. Com fotos, elas viram a metade do cartão (rolagem lateral); **sem foto, não aparece cartão vazio** | `src/components/orium/HomeStore.tsx` (`STORE_ADDRESS`, `STORE_MAPS_URL`, `useStorePhotos`) |
+| Fotos da loja: tabela `store_photos` (visitante lê só ativas; equipe gerencia) + bucket público `loja` (só WebP, 5 MB); envio em Admin › **Configurações › Loja física** | `src/components/orium/admin/StorePhotosSettings.tsx`, `src/lib/store-photos.functions.ts`, migration `20261205120000_fotos_da_loja.sql` (**aplicada em produção**) |
+| Página do perfume: UMA linha "Quer sentir antes? Prove na nossa loja em Itaguaí ou leve um decant de 2 ml" (mesmo desenho de "Quer ajuda para escolher?") | `src/components/orium/StoreTrust.tsx` |
+| Textos: "Os que mais saem do balcão", fecho "Do outro lado, tem gente.", ajuda "A equipe da loja responde no WhatsApp", endereço no rodapé. Título das marcas voltou a "As marcas que você procura." | `BestSellersRow`, `HomeContact`, `HelpChooseButton`, `SiteFooter`, `HomeBrands` |
 
-Regra de texto: só fato da loja (endereço R. Nilo Peçanha, 156 – Centro – Itaguaí/RJ, vem de `shipping_settings`; decants 2/5/10 ml; retirada grátis; WhatsApp). **Sem horário de funcionamento** no site (não está cadastrado em lugar nenhum) e **sem depoimentos** inventados.
+Regras: só fato da loja (endereço R. Nilo Peçanha, 156 – Centro – Itaguaí/RJ, de `shipping_settings`); **sem horário** (não cadastrado) e **sem depoimento inventado**; nada de texto longo antes dos perfumes.
 
 ### 4.6 Outras áreas (onde olhar primeiro)
 
@@ -185,6 +184,7 @@ bun run dev              # abre em http://localhost:<porta mostrada no terminal>
 
 | Data | O que | Verificação |
 |---|---|---|
+| 05/12/2026 | Home refeita após reprovação: topo limpo (1 botão), "Nossa loja" vira cartão curto depois dos mais vendidos (sem cartão vazio), página do perfume com 1 linha da loja | tsc ok · vitest 127/127 · build ok · Home (celular e computador) e página do perfume vistas localmente; grade do catálogo confere no ar · galeria com fotos não verificada (sem foto) |
 | 05/12/2026 | Home humanizada: topo com texto de loja física, seção "Nossa loja" (fotos reais pelo Admin › Configurações › Loja física, endereço, mapa, pilares), bloco da loja na página do perfume, textos mais humanos | tsc ok · vitest 127/127 (inclui o teste de abas que falhava) · build ok · Home e página do perfume vistas no celular e computador (local, sem erro no console) · RLS: visitante lê só ativas e não grava · **galeria com fotos não verificada** (ainda não há foto) |
 | 02/12/2026 | Tabela dos lacrados: faixa "até R$ 390 → R$ 520" trocada por "até R$ 400 → R$ 550" (pedido do dono: custo de R$ 351 a R$ 400 vende por R$ 550) | 17 preços mudaram (13 subiram de 520, 4 desceram de 590); todos com lucro ≥ R$ 150 |
 | 02/12/2026 | Rasha some das listas de fornecedores de perfumes que já têm fornecedor de verdade (cartão da equipe, Precificação, produto, Compras, Novo pedido) | teste da regra 3/3 · tsc ok · build ok · banco: 0 custos e 0 compras abertas com a Rasha · tela não verificada |

@@ -1018,14 +1018,8 @@ function Catalog() {
         ) : null}
         {/* com perfume em Negociação, ela abre a Home e os cartões Decants/Frascos descem */}
         {showHero && negotiation.has ? <NegotiationShowcase /> : null}
-        {/* quem somos antes da vitrine: a loja física e o atendimento */}
         {showHero ? (
-          <div className={negotiation.has ? "mt-12 tab:mt-14" : "mt-6 tab:mt-10"}>
-            <HomeStore />
-          </div>
-        ) : null}
-        {showHero ? (
-          <div className="mt-12 tab:mt-14">
+          <div className={negotiation.has ? "mt-10 tab:mt-12" : undefined}>
             <HomeShortcuts onExplore={scrollToGrid} total={perfumeCount} />
           </div>
         ) : null}
@@ -1038,6 +1032,10 @@ function Catalog() {
           <>
             <div ref={topRef} className="mt-12 scroll-mt-4 tab:mt-14" />
             <BestSellersRow onSeeAll={scrollToGrid} onChoose={choose} />
+            {/* a loja física, curta, depois dos perfumes: o produto abre a Home */}
+            <div className="mt-12 tab:mt-14">
+              <HomeStore />
+            </div>
             <HomeBrands
               brands={brandOptions}
               onPick={(b) => patch({ brand: b })}
