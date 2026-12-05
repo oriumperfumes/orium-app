@@ -1,46 +1,27 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { Droplets, MapPin, MessageCircle, ShieldCheck, Store } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { useRevealOnce } from "@/components/orium/Reveal";
 import type { StorePhoto } from "@/lib/store-photos.functions";
 import { cn } from "@/lib/utils";
 
 /**
- * "Nossa loja": a Orium é uma loja física em Itaguaí e o site é o mesmo
- * atendimento no celular. Fotos reais vêm do Admin (Configurações › Loja
- * física); sem foto, mostra o cartão com endereço — nunca imagem inventada.
- * Todo texto aqui é fato da loja (endereço, decants, retirada, WhatsApp).
+ * "Nossa loja": um cartão só, curto, depois dos atalhos e dos mais vendidos.
+ * O produto continua protagonista; aqui a loja física aparece em poucas
+ * palavras, selos rápidos e "Como chegar". Fotos reais vêm do Admin
+ * (Configurações › Loja física); sem foto, nada de cartão vazio.
+ * Todo texto é fato da loja (endereço, decants, retirada, WhatsApp).
  */
 export const STORE_ADDRESS = "R. Nilo Peçanha, 156 · Centro · Itaguaí, RJ";
 export const STORE_MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
   "Orium Perfumes, R. Nilo Peçanha, 156, Centro, Itaguaí - RJ",
 )}`;
-const WHATSAPP = "5521977174508";
-const WHATSAPP_URL = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(
-  "Oi! Vi a loja de vocês no site e queria uma indicação de perfume.",
-)}`;
 
-const PILLARS = [
-  {
-    icon: Droplets,
-    title: "Prove antes de levar",
-    text: "Decants de 2, 5 e 10 ml para usar uns dias, sentir na sua pele e só depois decidir o frasco.",
-  },
-  {
-    icon: MessageCircle,
-    title: "Gente de verdade no WhatsApp",
-    text: "Quem responde é a equipe da loja. Conta o que você gosta e a gente indica com calma.",
-  },
-  {
-    icon: Store,
-    title: "Retire na loja ou receba",
-    text: "Retirada grátis em Itaguaí. Entrega combinada com você pelo WhatsApp.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Original e lacrado",
-    text: "Frascos originais e lacrados. O mesmo produto que você pega na mão no nosso balcão.",
-  },
+const SEALS = [
+  { icon: Droplets, label: "Prove com decant" },
+  { icon: MessageCircle, label: "Atendimento humano" },
+  { icon: Store, label: "Retirada grátis" },
+  { icon: ShieldCheck, label: "Original e lacrado" },
 ] as const;
 
 /** Só fotos ativas (RLS da tabela), lidas com o acesso público. */
@@ -75,171 +56,100 @@ export function useStorePhotos() {
 export function HomeStore() {
   const { ref, seen } = useRevealOnce<HTMLElement>();
   const { data: photos = [] } = useStorePhotos();
+  const hasPhotos = photos.length > 0;
   return (
     <section
       ref={ref}
       id="nossa-loja"
       aria-labelledby="nossa-loja-title"
-      className={cn("scroll-mt-20 tab:scroll-mt-24", seen ? "home-cards-in" : "home-cards-pre")}
+      className={cn(
+        "home-card scroll-mt-24 overflow-hidden rounded-[28px] bg-[#1A1A1A] lg:rounded-[36px]",
+        hasPhotos && "lg:grid lg:grid-cols-2",
+        seen ? "home-cards-in" : "home-cards-pre",
+      )}
     >
-      <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-12">
-        <div className="home-card" style={{ "--card-d": "0ms" } as React.CSSProperties}>
-          <p className="text-[13px] font-semibold tracking-[0.02em] text-[#FFD599] tab:text-[14px]">
-            Nossa loja
-          </p>
+      {hasPhotos ? <StorePhotos photos={photos} /> : null}
+
+      <div
+        className={cn(
+          "p-5 tab:p-7 lg:p-10",
+          !hasPhotos && "lg:flex lg:items-center lg:justify-between lg:gap-10",
+        )}
+      >
+        <div className="min-w-0">
+          <p className="text-[13px] font-semibold text-[#FFD599]">Nossa loja · Itaguaí</p>
           <h2
             id="nossa-loja-title"
-            className="mt-2 text-[30px] leading-[1.1] font-bold tracking-[-0.03em] text-balance text-white tab:text-[40px] lg:text-[46px]"
+            className="mt-1.5 text-[24px] leading-[1.15] font-bold tracking-[-0.025em] text-balance text-white tab:text-[30px] lg:text-[34px]"
           >
-            A Orium começou no balcão. E continua lá.
+            Uma loja de verdade do outro lado da tela.
           </h2>
-          <p className="mt-3 max-w-[38ch] text-[16px] leading-[1.5] text-[#A8A8A8] tab:text-[17px]">
-            Em Itaguaí, você chega, a gente borrifa, você sente e a gente conversa até achar o seu.
-            O site é a mesma loja, com o mesmo cuidado, agora no seu bolso.
+          <p className="mt-2 max-w-[44ch] text-[15px] leading-snug text-[#A8A8A8] tab:text-[16px]">
+            O cuidado do nosso balcão, agora no seu celular.
           </p>
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            <a
-              href={STORE_MAPS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="press inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-[14.5px] font-bold text-[#15130F] transition-colors hover:bg-[#EDEDED]"
-            >
-              <MapPin className="size-4" strokeWidth={2.3} aria-hidden />
-              Como chegar
-            </a>
-            <a
-              href={WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="press inline-flex h-11 items-center rounded-full bg-[#232323] px-5 text-[14.5px] font-bold text-white transition-colors hover:bg-[#2A2A2A]"
-            >
-              Pedir uma indicação
-            </a>
-          </div>
-          {photos.length ? (
-            <p className="mt-3 text-[13px] text-[#8C8C8C]">{STORE_ADDRESS}</p>
-          ) : null}
+
+          <ul className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] tab:mx-0 tab:flex-wrap tab:px-0">
+            {SEALS.map((s) => (
+              <li
+                key={s.label}
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#232323] px-3.5 text-[13.5px] font-semibold whitespace-nowrap text-[#E5E5E5]"
+              >
+                <s.icon className="size-[15px] text-[#FFD599]" strokeWidth={2.3} aria-hidden />
+                {s.label}
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <div
-          className="home-card mt-7 lg:mt-0"
-          style={{ "--card-d": "80ms" } as React.CSSProperties}
+        <a
+          href={STORE_MAPS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="press mt-4 flex items-center gap-3 rounded-[20px] bg-[#232323] p-3.5 pr-4 transition-colors hover:bg-[#2A2A2A] lg:mt-6 lg:shrink-0"
         >
-          {photos.length ? <StoreGallery photos={photos} /> : <StoreCard />}
-        </div>
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#FFD599] text-[#15130F]">
+            <MapPin className="size-[18px]" strokeWidth={2.4} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14.5px] font-bold text-white">Como chegar</span>
+            <span className="block truncate text-[13px] text-[#A9A9A9]">{STORE_ADDRESS}</span>
+          </span>
+        </a>
       </div>
-
-      <ul className="mt-7 divide-y divide-white/[0.06] rounded-[24px] bg-[#1A1A1A] lg:mt-10 lg:grid lg:grid-cols-4 lg:gap-4 lg:divide-y-0 lg:rounded-none lg:bg-transparent">
-        {PILLARS.map((p, i) => (
-          <li
-            key={p.title}
-            className="home-card flex gap-3.5 px-4 py-4 lg:block lg:rounded-[24px] lg:bg-[#1A1A1A] lg:p-5"
-            style={{ "--card-d": `${140 + i * 50}ms` } as React.CSSProperties}
-          >
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#232323] text-[#FFD599]">
-              <p.icon className="size-[18px]" strokeWidth={2.2} aria-hidden />
-            </span>
-            <span className="min-w-0">
-              <h3 className="text-[15.5px] font-bold tracking-[-0.01em] text-white lg:mt-3 lg:text-[16.5px]">
-                {p.title}
-              </h3>
-              <p className="mt-0.5 text-[14px] leading-snug text-[#A8A8A8] lg:mt-1 lg:text-[14.5px]">
-                {p.text}
-              </p>
-            </span>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
 
-/** Fotos reais da loja: rolagem lateral no celular, mosaico no computador. */
-function StoreGallery({ photos }: { photos: StorePhoto[] }) {
-  const [first, ...rest] = photos;
+/** Fotos reais da loja: rolagem lateral, a primeira em destaque. */
+function StorePhotos({ photos }: { photos: StorePhoto[] }) {
   return (
-    <>
-      <div className="-mx-[var(--page-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--page-gutter)] pb-1 [scrollbar-width:none] lg:hidden">
-        {photos.map((p) => (
-          <Figure
-            key={p.id}
-            photo={p}
-            className="aspect-[4/5] w-[78%] shrink-0 snap-start sm:w-[46%]"
-            src={p.card}
+    <div className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] lg:h-full">
+      {photos.map((p, i) => (
+        <figure
+          key={p.id}
+          className="relative aspect-[4/3] w-full shrink-0 snap-start lg:aspect-auto lg:h-full lg:min-h-[360px]"
+        >
+          <img
+            src={i === 0 ? p.main : p.card}
+            alt={p.caption ?? "Loja Orium Perfumes em Itaguaí"}
+            width={p.width ?? undefined}
+            height={p.height ?? undefined}
+            loading={i === 0 ? "eager" : "lazy"}
+            decoding="async"
+            className="size-full object-cover"
           />
-        ))}
-      </div>
-      <div className="hidden gap-3 lg:grid lg:grid-cols-2 lg:grid-rows-2">
-        {first ? (
-          <Figure photo={first} src={first.main} className="row-span-2 aspect-[4/5]" eager />
-        ) : null}
-        {rest.slice(0, 2).map((p) => (
-          <Figure key={p.id} photo={p} src={p.card} className="aspect-[5/4]" />
-        ))}
-      </div>
-    </>
-  );
-}
-
-function Figure({
-  photo,
-  src,
-  className,
-  eager,
-}: {
-  photo: StorePhoto;
-  src: string;
-  className?: string;
-  eager?: boolean;
-}) {
-  return (
-    <figure className={cn("relative overflow-hidden rounded-[24px] bg-[#1A1A1A]", className)}>
-      <img
-        src={src}
-        alt={photo.caption ?? "Loja Orium Perfumes em Itaguaí"}
-        width={photo.width ?? undefined}
-        height={photo.height ?? undefined}
-        loading={eager ? "eager" : "lazy"}
-        decoding="async"
-        className="size-full object-cover"
-      />
-      {photo.caption ? (
-        <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pt-8 pb-3 text-[13px] font-semibold text-white">
-          {photo.caption}
-        </figcaption>
-      ) : null}
-    </figure>
-  );
-}
-
-/** Sem foto ainda: cartão da loja com endereço (nada de imagem inventada). */
-function StoreCard() {
-  return (
-    <a
-      href={STORE_MAPS_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="press group flex min-h-[190px] flex-col justify-between gap-6 rounded-[28px] bg-[#1A1A1A] p-6 transition-colors hover:bg-[#1F1F1F] tab:min-h-[320px] tab:p-8"
-    >
-      <img
-        src="/brand/orium-symbol-light.png"
-        alt=""
-        aria-hidden
-        width={44}
-        height={44}
-        className="size-11 opacity-90"
-      />
-      <div>
-        <p className="text-[13px] font-semibold text-[#8C8C8C]">Venha conhecer</p>
-        <p className="mt-1 text-[24px] leading-tight font-bold tracking-[-0.02em] text-white tab:text-[30px]">
-          Orium Perfumes
-        </p>
-        <p className="mt-1 text-[15px] text-[#A8A8A8]">{STORE_ADDRESS}</p>
-        <span className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-bold text-[#FFD599]">
-          <MapPin className="size-4" strokeWidth={2.3} aria-hidden />
-          Abrir no mapa
-        </span>
-      </div>
-    </a>
+          {p.caption || photos.length > 1 ? (
+            <figcaption className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/65 to-transparent px-4 pt-10 pb-3 text-[13px] font-semibold text-white">
+              <span className="min-w-0 truncate">{p.caption ?? ""}</span>
+              {photos.length > 1 ? (
+                <span className="shrink-0 rounded-full bg-black/55 px-2 py-0.5 text-[11.5px] tabular-nums">
+                  {i + 1}/{photos.length}
+                </span>
+              ) : null}
+            </figcaption>
+          ) : null}
+        </figure>
+      ))}
+    </div>
   );
 }

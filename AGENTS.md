@@ -40,7 +40,7 @@
 
 - Vendas (`/admin/vendas-loja`): todas as vendas vêm só de `sales_ledger` (pedidos + balcão + Negociação, só leitura) e as contas só de `src/lib/sales-ledger.ts`; nunca somar faturamento de outra fonte na tela nem gravar venda por ali — cada venda é gravada no fluxo dela (store_sale_commit, createManualOrder, saveNegotiationSale).
 
-- Home humanizada: a loja física vem antes da vitrine (`HomeStore`, `#nossa-loja`); fotos só reais, via `store_photos` + bucket `loja` (Admin › Configurações › Loja física); sem foto, cartão com endereço. Endereço/mapa vêm de `STORE_ADDRESS`/`STORE_MAPS_URL` (HomeStore.tsx), usados também no rodapé e em `StoreTrust` (página do perfume). Nunca inventar foto, horário ou depoimento.
+- Home humanizada: o produto abre a Home; a loja física é UM cartão curto depois dos mais vendidos (`HomeStore`, `#nossa-loja`), nunca parede de texto antes dos perfumes (versão longa foi reprovada pelo dono); fotos só reais, via `store_photos` + bucket `loja` (Admin › Configurações › Loja física); sem foto, o cartão segue só com texto/selos/"Como chegar" (sem cartão vazio). Endereço/mapa vêm de `STORE_ADDRESS`/`STORE_MAPS_URL` (HomeStore.tsx), usados também no rodapé e em `StoreTrust` (página do perfume). Nunca inventar foto, horário ou depoimento.
 
 - Menu do Admin: seis áreas em `NAV_HUBS` (AdminShell). Telas parecidas são navegadas pelo próprio título da página (`PageTitle`: a tela aberta grande, as irmãs ao lado em cinza); para mudar o agrupamento, edite só `NAV_HUBS`. Atendimento fica fora do menu, mas a rota continua.
 

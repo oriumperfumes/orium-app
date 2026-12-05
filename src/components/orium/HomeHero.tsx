@@ -392,21 +392,17 @@ export function HomeHero({ onExplore }: { onExplore: () => void }) {
         </>
       ) : (
         <div className="hero-copy-depth shell absolute inset-x-0 bottom-0 pb-[calc(4rem+env(safe-area-inset-bottom))] tab:pb-16 lg:pb-[clamp(4rem,9vh,6.5rem)]">
-          <p className="hero-line text-[13px] font-semibold tracking-[0.02em] text-[#FFD599] [text-shadow:0_1px_12px_rgba(0,0,0,0.6)] tab:text-[15px]">
-            Loja de perfumes árabes em Itaguaí · RJ
-          </p>
-          <h1 className="hero-line mt-2 max-w-[11.5em] text-[32px] leading-[1.18] font-bold tracking-[-0.02em] text-balance [animation-delay:60ms] [text-shadow:0_2px_24px_rgba(0,0,0,0.35)] tab:mt-3 tab:text-[52px] tab:leading-[1.06] tab:tracking-[-0.03em] lg:text-[clamp(56px,5.2vw,76px)]">
+          <h1 className="hero-line max-w-[11.5em] text-[32px] leading-[1.18] font-bold tracking-[-0.02em] text-balance [text-shadow:0_2px_24px_rgba(0,0,0,0.35)] tab:text-[52px] tab:leading-[1.06] tab:tracking-[-0.03em] lg:text-[clamp(56px,5.2vw,76px)]">
             Perfume árabe original, escolhido com a gente.
           </h1>
-          <p className="hero-line mt-2.5 max-w-[26em] text-[15.5px] leading-snug font-medium text-[#E5E5E5] [animation-delay:110ms] tab:mt-4 tab:text-[18px] lg:text-[19px]">
-            O mesmo atendimento do nosso balcão, agora no seu celular: você prova, tira dúvida com
-            gente de verdade e leva o frasco certo.
+          <p className="hero-line mt-1.5 text-[15.5px] font-medium text-[#E5E5E5] [animation-delay:90ms] [text-shadow:0_1px_12px_rgba(0,0,0,0.45)] tab:mt-4 tab:text-[18px] lg:text-[19px]">
+            Loja em Itaguaí · atendimento humano
           </p>
-          <div className="hero-line mt-[18px] flex w-full max-w-[302px] flex-col gap-2.5 [animation-delay:170ms] tab:mt-7 tab:max-w-none tab:flex-row tab:items-center tab:gap-3 lg:mt-9">
+          <div className="hero-line mt-[18px] flex flex-wrap items-center gap-x-6 gap-y-3 [animation-delay:170ms] tab:mt-7 lg:mt-9">
             <button
               type="button"
               onClick={onExplore}
-              className="press inline-flex h-[47px] w-full items-center justify-center gap-2 rounded-full bg-[#FFD599] text-[16px] font-bold text-black transition-colors hover:bg-[#FFDDAA] tab:h-[54px] tab:w-auto tab:px-9 tab:text-[17px]"
+              className="press inline-flex h-[47px] w-full max-w-[302px] items-center justify-center gap-2 rounded-full bg-[#FFD599] text-[16px] font-bold text-black transition-colors hover:bg-[#FFDDAA] tab:h-[54px] tab:w-auto tab:px-9 tab:text-[17px]"
             >
               Explorar perfumes
               <ArrowRight className="size-[17px] shrink-0" strokeWidth={2.2} aria-hidden />
@@ -417,16 +413,13 @@ export function HomeHero({ onExplore }: { onExplore: () => void }) {
                 const el = document.getElementById("nossa-loja");
                 if (!el) return;
                 e.preventDefault();
-                el.scrollIntoView({ behavior: "smooth", block: "start" });
+                el.scrollIntoView({ behavior: "smooth", block: "center" });
               }}
-              className="press inline-flex h-[47px] w-full items-center justify-center rounded-full bg-white/12 text-[16px] font-bold text-white ring-1 ring-white/20 transition-colors hover:bg-white/18 tab:h-[54px] tab:w-auto tab:px-8 tab:text-[17px]"
+              className="hidden text-[16px] font-semibold text-white/85 underline-offset-4 transition-colors hover:text-white hover:underline tab:inline"
             >
               Conhecer a loja
             </a>
           </div>
-          <p className="hero-line mt-3 text-[12px] text-white/55 [animation-delay:220ms] tab:mt-5 tab:text-[13px]">
-            No vídeo: Asad Bourbon · Lattafa
-          </p>
         </div>
       )}
     </section>
